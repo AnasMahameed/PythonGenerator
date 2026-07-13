@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>docstring → python</title>
+<style>
+  :root {
+    --bg: #11131a;
+    --surface: #181b24;
+    --surface-2: #1f232f;
+    --border: #2a2f3d;
+    --text: #e4e7ef;
+    --muted: #79808f;
+    --comment: #6b8a5a;     /* code-comment green, the input's voice */
+    --accent: #ffb454;      /* amber prompt/cursor */
+    --accent-dim: #c98a2f;
+    --mono: 'SF Mono', 'JetBrains Mono', 'Fira Code', ui-monospace, Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 7vh 20px 60px;
+    line-height: 1.5;
+  }
+
+  .masthead { width: 100%; max-width: 760px; margin-bottom: 32px; }
+
+  .prompt-line {
+    font-size: 13px;
+    color: var(--muted);
+    letter-spacing: 0.03em;
+  }
+  .prompt-line .tilde { color: var(--accent-dim); }
+
+  h1 {
+    font-size: 30px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    margin: 10px 0 6px;
+    color: var(--text);
+  }
+  h1 .arrow { color: var(--accent); }
+
+  .sub {
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+
+  .panel {
+    width: 100%;
+    max-width: 760px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+
+  .panel-bar {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 11px 16px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+  }
+  .dot { width: 11px; height: 11px; border-radius: 50%; background: #343a48; }
+  .panel-bar .label {
+    margin-left: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+  }
+
+  .editor { padding: 18px 18px 20px; }
+
+  /* the input framed as a docstring — the model's native tongue */
+  .doc-frame {
+    display: flex;
+    gap: 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    transition: border-color 0.15s;
+  }
+  .doc-frame:focus-within { border-color: var(--accent-dim); }
+  .quotes { color: var(--comment); font-size: 14px; user-select: none; padding-top: 1px; }
+
+  textarea {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    resize: vertical;
+    color: var(--comment);
+    font-family: var(--mono);
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 58px;
+  }
+  textarea::placeholder { color: #4f5563; }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 16px;
+  }
+  .hint { font-size: 12px; color: #565c6b; }
+  .hint kbd {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  button {
+    background: var(--accent);
+    color: #1a1206;
+    font-family: var(--mono);
+    font-size: 13.5px;
+    font-weight: 600;
+    border: none;
+    border-radius: 7px;
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.05s;
+  }
+  button:hover:not(:disabled) { background: #ffc06e; }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { background: #4a4332; color: #877c5e; cursor: not-allowed; }
+  button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+  /* output */
+  .output-wrap {
+    width: 100%;
+    max-width: 760px;
+    margin-top: 22px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 0.25s, transform 0.25s;
+  }
+  .output-wrap.show { opacity: 1; transform: translateY(0); }
+
+  pre {
+    margin: 0;
+    padding: 18px 20px;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: 13.5px;
+    line-height: 1.65;
+    color: #d6dbe8;
+    white-space: pre;
+    tab-size: 4;
+  }
+
+  .copy-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 500;
+    padding: 5px 12px;
+    margin-left: auto;
+  }
+  .copy-btn:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+
+  .status {
+    font-size: 13px;
+    color: var(--muted);
+    padding: 4px 2px;
+  }
+  .status.error { color: #e0786a; }
+
+  .cursor {
+    display: inline-block;
+    width: 8px; height: 15px;
+    background: var(--accent);
+    margin-left: 2px;
+    vertical-align: middle;
+    animation: blink 1.05s step-start infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, .output-wrap { transition: none !important; animation: none !important; }
+  }
+
+  @media (max-width: 600px) {
+    body { padding-top: 5vh; }
+    h1 { font-size: 24px; }
+    .controls { flex-direction: column; align-items: stretch; gap: 12px; }
+    button { width: 100%; }
+  }
+</style>
+</head>
+<body>
+  <header class="masthead">
+    <div class="prompt-line"><span class="tilde">~</span>/codegen $ describe a function</div>
+    <h1>docstring <span class="arrow">→</span> python</h1>
+    <p class="sub">Write what the function should do. The model reads your sentence and writes the code.</p>
+  </header>
+
+  <section class="panel">
+    <div class="panel-bar">
+      <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+      <span class="label">describe.py</span>
+    </div>
+    <div class="editor">
+      <div class="doc-frame">
+        <span class="quotes">"""</span>
+        <textarea id="desc" placeholder="sort a list of numbers in ascending order and return it"
+                  autofocus></textarea>
+        <span class="quotes">"""</span>
+      </div>
+      <div class="controls">
+        <span class="hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to generate</span>
+        <button id="run">Generate code</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="outputWrap" class="output-wrap">
+    <div class="panel-bar">
+      <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+      <span class="label">generated.py</span>
+      <button id="copy" class="copy-btn">copy</button>
+    </div>
+    <pre id="output"></pre>
+  </section>
+
+  <div id="status" class="status" style="margin-top:14px;"></div>
+
+<script>
+  const descEl = document.getElementById('desc');
+  const runBtn = document.getElementById('run');
+  const outputWrap = document.getElementById('outputWrap');
+  const outputEl = document.getElementById('output');
+  const statusEl = document.getElementById('status');
+  const copyBtn = document.getElementById('copy');
+
+  async function generate() {
+    const description = descEl.value.trim();
+    if (!description) {
+      statusEl.textContent = 'Type a description first.';
+      statusEl.className = 'status error';
+      return;
+    }
+    runBtn.disabled = true;
+    runBtn.textContent = 'Generating';
+    statusEl.className = 'status';
+    statusEl.innerHTML = 'Reading your sentence<span class="cursor"></span>';
+    outputWrap.classList.remove('show');
+
+    try {
+      const res = await fetch('/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ description })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Request failed.');
+
+      outputEl.textContent = data.code;
+      outputWrap.classList.add('show');
+      statusEl.textContent = '';
+    } catch (err) {
+      statusEl.textContent = err.message;
+      statusEl.className = 'status error';
+    } finally {
+      runBtn.disabled = false;
+      runBtn.textContent = 'Generate code';
+    }
+  }
+
+  runBtn.addEventListener('click', generate);
+  descEl.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') generate();
+  });
+
+  copyBtn.addEventListener('click', async () => {
+    await navigator.clipboard.writeText(outputEl.textContent);
+    copyBtn.textContent = 'copied';
+    setTimeout(() => { copyBtn.textContent = 'copy'; }, 1400);
+  });
+</script>
+</body>
+</html>

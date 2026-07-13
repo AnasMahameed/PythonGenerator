@@ -1,0 +1,6 @@
+# Local AI models and PyTorch checkponts
+codegen-model/
+*.pt
+*.bin
+*.safetensors
+*.pth
